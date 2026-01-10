@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR File Share</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --bg-gradient: linear-gradient(135deg, #1e1e2e 0%, #2d2b42 100%);
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --text-main: #ffffff;
+      --text-muted: #a1a1aa;
+      --border-color: rgba(255, 255, 255, 0.1);
+      --success: #10b981;
+      --error: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg-gradient);
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: var(--text-main);
+      overflow: hidden;
+    }
+
+    /* Background Elements */
+    .blob {
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.3) 0%, rgba(168, 85, 247, 0.3) 100%);
+      filter: blur(80px);
+      border-radius: 50%;
+      z-index: -1;
+      animation: float 10s infinite alternate;
+    }
+
+    .blob:nth-child(1) {
+      top: -10%;
+      left: -10%;
+    }
+
+    .blob:nth-child(2) {
+      bottom: -10%;
+      right: -10%;
+      animation-delay: -5s;
+    }
+
+    @keyframes float {
+      0% {
+        transform: translate(0, 0) scale(1);
+      }
+
+      100% {
+        transform: translate(30px, 50px) scale(1.1);
+      }
+    }
+
+    /* Card */
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-color);
+      border-radius: 24px;
+      padding: 3rem;
+      width: 90%;
+      max-width: 900px;
+      /* Expanded for side-by-side */
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      text-align: left;
+      transition: transform 0.3s ease;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      /* Upload section takes more width */
+      gap: 3rem;
+      align-items: stretch;
+    }
+
+    h2 {
+      font-weight: 600;
+      font-size: 1.8rem;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-bottom: 2rem;
+    }
+
+    /* Drag & Drop Zone */
+    .drop-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px dashed var(--border-color);
+      border-radius: 16px;
+      padding: 2.5rem 1.5rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      margin-bottom: 1.5rem;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.05);
+    }
+
+    .drop-zone-icon {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 1rem;
+      color: var(--text-muted);
+      transition: color 0.2s;
+    }
+
+    .drop-zone:hover .drop-zone-icon {
+      color: var(--primary);
+    }
+
+    .drop-zone-text {
+      color: var(--text-muted);
+      font-size: 0.9em;
+      text-align: center;
+    }
+
+    .drop-zone-text strong {
+      color: var(--text-main);
+      font-weight: 500;
+      display: block;
+      margin-bottom: 0.25rem;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* Selected File Display */
+    .file-info {
+      display: none;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      text-align: left;
+    }
+
+    .file-icon {
+      color: var(--primary);
+      margin-right: 0.75rem;
+    }
+
+    .file-name {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Button */
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 1rem;
+      width: 100%;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    button:hover {
+      background: var(--primary-hover);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      background: var(--border-color);
+      cursor: not-allowed;
+      color: var(--text-muted);
+    }
+
+    .btn-loader {
+      display: none;
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 0.8s linear infinite;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      margin-left: -10px;
+      margin-top: -10px;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .btn-text {
+      transition: opacity 0.2s;
+    }
+
+    button.loading .btn-text {
+      opacity: 0;
+    }
+
+    button.loading .btn-loader {
+      display: block;
+    }
+
+    /* Status & QR Section */
+    #status {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      min-height: 1.4em;
+      transition: color 0.3s;
+      text-align: center;
+    }
+
+    .status-error {
+      color: var(--error);
+    }
+
+    .status-success {
+      color: var(--success);
+    }
+
+    .qr-section {
+      border-left: 1px solid var(--border-color);
+      padding-left: 3rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      min-height: 350px;
+      position: relative;
+    }
+
+    .qr-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: var(--text-muted);
+      opacity: 0.5;
+      transition: opacity 0.3s;
+    }
+
+    .qr-placeholder svg {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 1rem;
+    }
+
+    #qr {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 0;
+      transform: scale(0.9);
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      /* position: absolute; Removed to allow flow with timer */
+    }
+
+    #qr.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    #qr img {
+      border-radius: 16px;
+      border: 4px solid white;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      max-width: 100%;
+      width: 250px;
+      height: 250px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .card-grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+
+      .qr-section {
+        border-left: none;
+        border-top: 1px solid var(--border-color);
+        padding-left: 0;
+        padding-top: 2rem;
+        min-height: auto;
+        padding-bottom: 1rem;
+      }
+
+      .card {
+        padding: 2rem;
+        width: 100%;
+        max-width: 420px;
+        height: auto;
+        max-height: 90vh;
+        overflow-y: auto;
+      }
+
+      body {
+        /* Enable scroll on mobile if needed */
+        overflow-y: auto;
+        height: auto;
+        min-height: 100vh;
+        align-items: flex-start;
+        padding: 2rem 0;
+      }
+
+      #qr {
+        position: relative;
+        transform: translateY(10px);
+      }
+
+      #qr.visible {
+        transform: translateY(0);
+      }
+    }
+
+    /* Timer */
+    .timer {
+      font-variant-numeric: tabular-nums;
+      margin-top: 1rem;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: opacity 0.5s;
+    }
+
+    .timer.visible {
+      opacity: 1;
+    }
+
+    .timer span {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    /* Success Animation */
+    .success-icon {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: var(--success);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2rem;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      margin-left: -40px;
+      margin-top: -120px;
+      /* Offset to be above QR */
+      z-index: 10;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+    }
+
+    .success-icon.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .success-icon svg {
+      width: 40px;
+      height: 40px;
+      color: white;
+    }
+
+    /* Error State */
+    .card.error-state {
+      border-color: var(--error);
+      box-shadow: 0 25px 50px -12px rgba(239, 68, 68, 0.25);
+      animation: shake 0.5s cubic-bezier(.36, .07, .19, .97) both;
+    }
+
+    @keyframes shake {
+
+      10%,
+      90% {
+        transform: translate3d(-1px, 0, 0);
+      }
+
+      20%,
+      80% {
+        transform: translate3d(2px, 0, 0);
+      }
+
+      30%,
+      50%,
+      70% {
+        transform: translate3d(-4px, 0, 0);
+      }
+
+      40%,
+      60% {
+        transform: translate3d(4px, 0, 0);
+      }
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(5px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .modal-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: #2d2b42;
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 2rem;
+      text-align: center;
+      max-width: 90%;
+      width: 400px;
+      transform: scale(0.9);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-overlay.visible .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-icon {
+      width: 60px;
+      height: 60px;
+      background: rgba(239, 68, 68, 0.1);
+      color: var(--error);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1rem;
+    }
+
+    .modal-card h3 {
+      margin-bottom: 0.5rem;
+      font-size: 1.25rem;
+    }
+
+    .modal-card p {
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+
+    .modal-btn {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .modal-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    /* Progress Bar */
+    .progress-container {
+      margin-top: 1rem;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      height: 6px;
+      width: 100%;
+      overflow: hidden;
+      display: none;
+    }
+
+    .progress-container.visible {
+      display: block;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), #a855f7);
+      border-radius: 8px;
+      transition: width 0.3s ease;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="blob"></div>
+  <div class="blob"></div>
+
+  <div class="card">
+    <div class="card-grid">
+      <!-- Left Side: Upload Form -->
+      <div class="upload-section">
+        <h2>LetsTransfer</h2>
+        <p class="subtitle">Upload your file and get a QR code instantly.</p>
+
+        <!-- Custom Drag & Drop -->
+        <label class="drop-zone" id="dropZone" for="fileInput">
+          <svg class="drop-zone-icon" fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
+          </svg>
+          <div class="drop-zone-text">
+            <strong>Click to upload</strong> or drag and drop
+          </div>
+        </label>
+
+        <input type="file" id="fileInput" />
+
+        <div class="file-info" id="fileInfo">
+          <svg class="file-icon" width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" />
+          </svg>
+          <span class="file-name" id="fileName">No file selected</span>
+        </div>
+
+        <button onclick="uploadFile()" id="uploadBtn">
+          <span class="btn-text">Upload File</span>
+        </button>
+
+        <div class="progress-container" id="progressContainer">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <p id="status"></p>
+      </div>
+
+      <!-- Right Side: QR Code Area -->
+      <div class="qr-section">
+        <div class="qr-placeholder" id="qrPlaceholder">
+          <svg fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-3 0h3v2h-3v-2zm3 3h3v2h-3v-2zm-3 0h3v2h-3v-2zm3 3h3v2h-3v-2zm-3 0h3v2h-3v-2z" />
+          </svg>
+          <p>Your QR code will appear here</p>
+        </div>
+        <div id="successIcon" class="success-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
+            stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div id="qr"></div>
+        <div class="timer" id="timer">Expires in <span>10:00</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="fileSizeModal">
+    <div class="modal-card">
+      <div class="modal-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      </div>
+      <h3>File Too Large</h3>
+      <p>Please select a file smaller than 50MB to upload.</p>
+      <button class="modal-btn" onclick="closeModal()">Got it</button>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const dropZone = document.getElementById("dropZone");
+    const fileInfo = document.getElementById("fileInfo");
+    const fileName = document.getElementById("fileName");
+    const status = document.getElementById("status");
+    const qrDiv = document.getElementById("qr");
+    const qrPlaceholder = document.getElementById("qrPlaceholder");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const timerDiv = document.getElementById("timer");
+    const successIcon = document.getElementById("successIcon");
+    const card = document.querySelector(".card");
+    const modal = document.getElementById("fileSizeModal");
+    const progressContainer = document.getElementById("progressContainer");
+    const progressBar = document.getElementById("progressBar");
+
+    let timerInterval;
+
+    function closeModal() {
+      modal.classList.remove('visible');
+    }
+
+    // UI Logic: Handle File Selection Display
+    function updateFileDisplay() {
+      if (fileInput.files.length > 0) {
+        // Validation: Check file size (50MB = 52,428,800 bytes)
+        const maxSize = 50 * 1024 * 1024;
+        if (fileInput.files[0].size > maxSize) {
+          modal.classList.add('visible');
+          fileInput.value = ""; // Clear Input
+          return;
+        }
+
+        fileInfo.style.display = 'flex';
+        fileName.textContent = fileInput.files[0].name;
+        dropZone.style.borderColor = 'var(--success)';
+        status.innerText = "";
+        card.classList.remove('error-state');
+        resetQR();
+      }
+    }
+
+    function resetQR() {
+      qrDiv.classList.remove('visible');
+      qrDiv.innerHTML = "";
+      qrPlaceholder.classList.remove('hidden');
+      timerDiv.classList.remove('visible');
+      successIcon.classList.remove('visible');
+      clearInterval(timerInterval);
+    }
+
+    fileInput.addEventListener('change', updateFileDisplay);
+
+    // UI Logic: Drag & Drop Visuals
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+
+      if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        updateFileDisplay();
+      }
+    });
+
+    // Main Upload Logic - PRESERVED
+    async function uploadFile() {
+      // Clear previous states
+      status.className = '';
+      card.classList.remove('error-state');
+
+      if (!fileInput.files.length) {
+        status.innerText = "Please select a file first";
+        status.className = 'status-error';
+        card.classList.add('error-state');
+        return;
+      }
+
+      // UI: Loading State & Progress
+      uploadBtn.disabled = true;
+      status.innerText = "Uploading...";
+
+      resetQR();
+
+      // Simulate Progress Bar
+      progressContainer.classList.add('visible');
+      progressBar.style.width = '0%';
+      let progress = 0;
+      const progressInterval = setInterval(() => {
+        if (progress < 90) {
+          progress += Math.random() * 5;
+          progressBar.style.width = progress + '%';
+        }
+      }, 200);
+
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+
+      try {
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: formData
+        });
+
+        clearInterval(progressInterval);
+        progressBar.style.width = '100%';
+
+        const data = await res.json();
+
+        // UI: Reset Loading State
+        uploadBtn.disabled = false;
+
+        // Hide progress after a moment
+        setTimeout(() => {
+          progressContainer.classList.remove('visible');
+          progressBar.style.width = '0%';
+        }, 500);
+
+        if (data.download_url) {
+          status.innerText = "Success! Scan to download";
+          status.className = 'status-success';
+
+          // Show Success Animation
+          successIcon.classList.add('visible');
+
+          // Create and show QR
+          const img = document.createElement("img");
+          img.src = "https://api.qrserver.com/v1/create-qr-code/?size=250x250&color=000000&bgcolor=ffffff&data="
+            + encodeURIComponent(data.download_url);
+
+          qrDiv.innerHTML = "";
+          qrDiv.appendChild(img);
+
+          // Hide placeholder
+          qrPlaceholder.classList.add('hidden');
+
+          // Trigger animation flow
+          setTimeout(() => {
+            successIcon.classList.remove('visible'); // Hide checkmark
+            qrDiv.classList.add('visible');          // Show QR
+            startTimer();                            // Start Timer
+          }, 1500);
+
+        } else {
+          status.innerText = "Upload failed";
+          status.className = 'status-error';
+          card.classList.add('error-state');
+        }
+
+      } catch (err) {
+        console.error(err);
+        clearInterval(progressInterval);
+        progressContainer.classList.remove('visible');
+        uploadBtn.disabled = false;
+        status.innerText = "Server error";
+        status.className = 'status-error';
+        card.classList.add('error-state');
+      }
+    }
+
+    function startTimer() {
+      let timeLeft = 600; // 10 minutes (10 * 60)
+      const timerSpan = timerDiv.querySelector('span');
+
+      timerDiv.classList.add('visible');
+
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+
+        timerSpan.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          timerSpan.textContent = "Expired";
+        }
+        timeLeft--;
+      }, 1000);
+    }
+  </script>
+
+</body>
+
+</html>
