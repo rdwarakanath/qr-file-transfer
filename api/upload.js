@@ -4,11 +4,10 @@ import fs from "fs";
 
 export const config = {
   api: {
-    bodyParser: false, // required for file uploads
+    bodyParser: false,
   },
 };
 
-// supabase client
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_KEY
@@ -28,20 +27,24 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "File upload failed" });
       }
 
-      const file = files.file;
+      // ✅ FIX: handle array format
+      const uploadedFile = Array.isArray(files.file)
+        ? files.file[0]
+        : files.file;
 
-      if (!file) {
+      if (!uploadedFile) {
         return res.status(400).json({ error: "No file received" });
       }
 
-      const fileData = fs.readFileSync(file.filepath);
-      const fileName = `${Date.now()}_${file.originalFilename}`;
+      const filePath = uploadedFile.filepath || uploadedFile.path;
 
-      // upload to supabase
+      const fileData = fs.readFileSync(filePath);
+      const fileName = `${Date.now()}_${uploadedFile.originalFilename}`;
+
       const { error: uploadError } = await supabase.storage
         .from("Fileshare")
         .upload(fileName, fileData, {
-          contentType: file.mimetype,
+          contentType: uploadedFile.mimetype,
         });
 
       if (uploadError) {
@@ -49,7 +52,6 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: "Upload failed" });
       }
 
-      // generate signed url (10 min)
       const { data, error: urlError } = await supabase.storage
         .from("Fileshare")
         .createSignedUrl(fileName, 600);
