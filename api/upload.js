@@ -53,9 +53,8 @@ export default async function handler(req, res) {
       const baseUrl =
         process.env.BASE_URL || `https://${req.headers.host}`;
 
-      const landingUrl = `${baseUrl}/download.html?path=${encodeURIComponent(
-        fileName
-      )}`;
+      const landingUrl = `${baseUrl}/download.html?path=${fileName}`;
+
 
       return res.status(200).json({
         message: "Upload successful",
