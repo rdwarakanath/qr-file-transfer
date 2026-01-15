@@ -161,76 +161,78 @@
 </head>
 
 <body>
+  <div class="card">
+    <h1>Ready to Download</h1>
+    <p id="status">Fetching file...</p>
 
-    <div class="card">
-        <h1>Ready to Download</h1>
-        <p id="status">Fetching file...</p>
+    <div class="preview" id="preview"></div>
 
-        <div class="preview" id="preview">
-            <!-- Preview will appear here -->
-        </div>
+    <button id="downloadBtn" disabled>Download File</button>
 
-        <button id="downloadBtn" disabled>Download File</button>
+    <div class="file-name" id="fileName"></div>
+  </div>
 
-        <div class="file-name" id="fileName"></div>
-    </div>
+  <script>
+    const statusEl = document.getElementById("status");
+    const previewEl = document.getElementById("preview");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const fileNameEl = document.getElementById("fileName");
 
-    <script>
-        const statusEl = document.getElementById("status");
-        const previewEl = document.getElementById("preview");
-        const downloadBtn = document.getElementById("downloadBtn");
-        const fileNameEl = document.getElementById("fileName");
+    const params = new URLSearchParams(window.location.search);
+    const filePath = params.get("path");
 
-        const params = new URLSearchParams(window.location.search);
-        const filePath = params.get("path");
+    console.log("File path:", filePath);
 
-        if (!filePath) {
-            statusEl.innerText = "Invalid or missing file link.";
-            return;
+    if (!filePath) {
+      statusEl.innerText = "Invalid or missing file link.";
+    } else {
+      loadFile();
+    }
+
+    async function loadFile() {
+      try {
+        const res = await fetch(`/api/file-info?path=${encodeURIComponent(filePath)}`);
+        const data = await res.json();
+
+        console.log("API DATA:", data);
+
+        if (!res.ok) throw new Error(data.error || "Failed");
+
+        statusEl.innerText = "File ready";
+        fileNameEl.innerText = data.name;
+
+        previewEl.innerHTML = "";
+
+        if (data.type.startsWith("image/")) {
+          const img = document.createElement("img");
+          img.src = data.signedUrl;
+          img.style.maxWidth = "100%";
+          previewEl.appendChild(img);
+
+        } else if (data.type === "application/pdf") {
+          const iframe = document.createElement("iframe");
+          iframe.src = data.signedUrl;
+          iframe.style.width = "100%";
+          iframe.style.height = "300px";
+          previewEl.appendChild(iframe);
+
+        } else {
+          previewEl.innerHTML = "<p>No preview available</p>";
         }
 
-        async function loadFile() {
-            try {
-                const res = await fetch(`${window.location.origin}/api/file-info?path=${encodeURIComponent(filePath)}`);
-                const data = await res.json();
+        downloadBtn.disabled = false;
+        downloadBtn.style.opacity = "1";
 
-                if (!res.ok) throw new Error(data.error || "Failed to fetch file");
+        downloadBtn.onclick = () => {
+          window.location.href = data.signedUrl;
+        };
 
-                statusEl.innerText = "File ready";
-
-                fileNameEl.innerText = data.name || filePath;
-
-                // Preview
-                if (data.type && data.type.startsWith("image/")) {
-                    const img = document.createElement("img");
-                    img.src = data.signedUrl;
-                    previewEl.innerHTML = "";
-                    previewEl.appendChild(img);
-
-                } else if (data.type === "application/pdf") {
-                    const iframe = document.createElement("iframe");
-                    iframe.src = data.signedUrl;
-                    previewEl.innerHTML = "";
-                    previewEl.appendChild(iframe);
-
-                } else {
-                    previewEl.innerHTML = "<p>No preview available</p>";
-                }
-
-                downloadBtn.disabled = false;
-                downloadBtn.onclick = () => {
-                    window.open(data.signedUrl, "_blank");
-                };
-
-            } catch (err) {
-                console.error(err);
-                statusEl.innerText = "Failed to load file.";
-            }
-        }
-
-        loadFile();
-    </script>
-
+      } catch (err) {
+        console.error(err);
+        statusEl.innerText = "Failed to load file.";
+      }
+    }
+  </script>
 </body>
 
 </html>
