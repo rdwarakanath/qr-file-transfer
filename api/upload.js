@@ -27,7 +27,7 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "File upload failed" });
       }
 
-      // ✅ FIX: handle array format
+      // Handle array or single file (Vercel vs local)
       const uploadedFile = Array.isArray(files.file)
         ? files.file[0]
         : files.file;
@@ -37,10 +37,11 @@ export default async function handler(req, res) {
       }
 
       const filePath = uploadedFile.filepath || uploadedFile.path;
-
       const fileData = fs.readFileSync(filePath);
+
       const fileName = `${Date.now()}_${uploadedFile.originalFilename}`;
 
+      // Upload to Supabase
       const { error: uploadError } = await supabase.storage
         .from("Fileshare")
         .upload(fileName, fileData, {
@@ -52,18 +53,13 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: "Upload failed" });
       }
 
-      const { data, error: urlError } = await supabase.storage
-        .from("Fileshare")
-        .createSignedUrl(fileName, 600);
-
-      if (urlError) {
-        console.error("Signed URL error:", urlError);
-        return res.status(500).json({ error: "Could not create download link" });
-      }
+      // Return landing page link instead of raw file URL
+      const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+      const downloadPageUrl = `${baseUrl}/download.html?path=${encodeURIComponent(fileName)}`;
 
       return res.status(200).json({
         message: "Upload successful",
-        download_url: data.signedUrl,
+        download_url: downloadPageUrl,
       });
 
     } catch (e) {

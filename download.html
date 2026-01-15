@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Download File | LetsTransfer</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-gradient: linear-gradient(135deg, #1e1e2e 0%, #2d2b42 100%);
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text-main: #ffffff;
+            --text-muted: #a1a1aa;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --success: #10b981;
+            --error: #ef4444;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Background Animated Blobs */
+        body::before,
+        body::after {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            background: linear-gradient(180deg, rgba(99, 102, 241, 0.3) 0%, rgba(168, 85, 247, 0.3) 100%);
+            filter: blur(80px);
+            border-radius: 50%;
+            z-index: -1;
+            animation: float 10s infinite alternate;
+        }
+
+        body::before {
+            top: -10%;
+            left: -10%;
+        }
+
+        body::after {
+            bottom: -10%;
+            right: -10%;
+            animation-delay: -5s;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            100% {
+                transform: translate(30px, 50px) scale(1.1);
+            }
+        }
+
+        .card {
+            width: 90%;
+            max-width: 500px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border-radius: 24px;
+            padding: 3rem;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 0;
+            font-weight: 600;
+            font-size: 1.8rem;
+            letter-spacing: -0.025em;
+            margin-bottom: 0.5rem;
+        }
+
+        #status {
+            margin: 12px 0;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        .preview {
+            margin: 20px 0;
+            max-height: 300px;
+            overflow: hidden;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .preview img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 12px;
+        }
+
+        .preview iframe {
+            width: 100%;
+            height: 300px;
+            border: none;
+            border-radius: 12px;
+        }
+
+        button {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1rem;
+            border: none;
+            border-radius: 12px;
+            background: var(--primary);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            font-family: inherit;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        button:hover {
+            background: var(--primary-hover);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background: var(--border-color);
+            cursor: not-allowed;
+            color: var(--text-muted);
+        }
+
+        .file-name {
+            font-size: 0.9em;
+            color: var(--text-muted);
+            margin-top: 1.5rem;
+            word-break: break-all;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h1>Ready to Download</h1>
+        <p id="status">Fetching file...</p>
+
+        <div class="preview" id="preview">
+            <!-- Preview will appear here -->
+        </div>
+
+        <button id="downloadBtn" disabled>Download File</button>
+
+        <div class="file-name" id="fileName"></div>
+    </div>
+
+    <script>
+        const statusEl = document.getElementById("status");
+        const previewEl = document.getElementById("preview");
+        const downloadBtn = document.getElementById("downloadBtn");
+        const fileNameEl = document.getElementById("fileName");
+
+        const params = new URLSearchParams(window.location.search);
+        const filePath = params.get("path");
+
+        if (!filePath) {
+            statusEl.innerText = "Invalid or missing file link.";
+            return;
+        }
+
+        async function loadFile() {
+            try {
+                const res = await fetch(`/api/file-info?path=${encodeURIComponent(filePath)}`);
+                const data = await res.json();
+
+                if (!res.ok) throw new Error(data.error || "Failed to fetch file");
+
+                statusEl.innerText = "File ready";
+
+                fileNameEl.innerText = data.name || filePath;
+
+                // Preview
+                if (data.type && data.type.startsWith("image/")) {
+                    const img = document.createElement("img");
+                    img.src = data.signedUrl;
+                    previewEl.innerHTML = "";
+                    previewEl.appendChild(img);
+
+                } else if (data.type === "application/pdf") {
+                    const iframe = document.createElement("iframe");
+                    iframe.src = data.signedUrl;
+                    previewEl.innerHTML = "";
+                    previewEl.appendChild(iframe);
+
+                } else {
+                    previewEl.innerHTML = "<p>No preview available</p>";
+                }
+
+                downloadBtn.disabled = false;
+                downloadBtn.onclick = () => {
+                    window.open(data.signedUrl, "_blank");
+                };
+
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = "Failed to load file.";
+            }
+        }
+
+        loadFile();
+    </script>
+
+</body>
+
+</html>
