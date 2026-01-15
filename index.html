@@ -758,32 +758,27 @@
           progressBar.style.width = '0%';
         }, 500);
 
-        if (data.download_url) {
-          status.innerText = "Success! Scan to download";
-          status.className = 'status-success';
+        if (data.landing_url) {
+            status.innerText = "Success! Scan to download";
+            status.className = 'status-success';
 
-          // Show Success Animation
-          successIcon.classList.add('visible');
+            successIcon.classList.add('visible');
 
-          // Create and show QR
-          const img = document.createElement("img");
-          img.src = "https://api.qrserver.com/v1/create-qr-code/?size=250x250&color=000000&bgcolor=ffffff&data="
-            + encodeURIComponent(data.download_url);
+            const img = document.createElement("img");
+            img.src = "https://api.qrserver.com/v1/create-qr-code/?size=250x250&color=000000&bgcolor=ffffff&data="
+              + encodeURIComponent(data.landing_url);
 
-          qrDiv.innerHTML = "";
-          qrDiv.appendChild(img);
+            qrDiv.innerHTML = "";
+            qrDiv.appendChild(img);
 
-          // Hide placeholder
-          qrPlaceholder.classList.add('hidden');
+            qrPlaceholder.classList.add('hidden');
 
-          // Trigger animation flow
-          setTimeout(() => {
-            successIcon.classList.remove('visible'); // Hide checkmark
-            qrDiv.classList.add('visible');          // Show QR
-            startTimer();                            // Start Timer
-          }, 1500);
-
-        } else {
+            setTimeout(() => {
+              successIcon.classList.remove('visible');
+              qrDiv.classList.add('visible');
+              startTimer();
+            }, 1500);
+          }else {
           status.innerText = "Upload failed";
           status.className = 'status-error';
           card.classList.add('error-state');

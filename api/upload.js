@@ -3,9 +3,7 @@ import formidable from "formidable";
 import fs from "fs";
 
 export const config = {
-  api: {
-    bodyParser: false,
-  },
+  api: { bodyParser: false },
 };
 
 const supabase = createClient(
@@ -27,7 +25,6 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: "File upload failed" });
       }
 
-      // Handle array or single file (Vercel vs local)
       const uploadedFile = Array.isArray(files.file)
         ? files.file[0]
         : files.file;
@@ -41,7 +38,6 @@ export default async function handler(req, res) {
 
       const fileName = `${Date.now()}_${uploadedFile.originalFilename}`;
 
-      // Upload to Supabase
       const { error: uploadError } = await supabase.storage
         .from("Fileshare")
         .upload(fileName, fileData, {
@@ -53,13 +49,14 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: "Upload failed" });
       }
 
-      // Return landing page link instead of raw file URL
-      const baseUrl = process.env.BASE_URL || "http://localhost:3000";
-      const downloadPageUrl = `${baseUrl}/download.html?path=${encodeURIComponent(fileName)}`;
+      // 🔥 Landing page URL (not direct file link)
+      const baseUrl = process.env.BASE_URL || "";
+      const landingUrl = `${baseUrl}/download.html?path=${encodeURIComponent(fileName)}`;
 
       return res.status(200).json({
         message: "Upload successful",
-        download_url: downloadPageUrl,
+        filePath: fileName,
+        landing_url: landingUrl
       });
 
     } catch (e) {
