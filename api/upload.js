@@ -49,14 +49,17 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: "Upload failed" });
       }
 
-      // 🔥 Landing page URL (not direct file link)
-      const baseUrl = process.env.BASE_URL || "";
-      const landingUrl = `${baseUrl}/download.html?path=${encodeURIComponent(fileName)}`;
+      // 🔥 CREATE LANDING PAGE URL
+      const baseUrl =
+        process.env.BASE_URL || `https://${req.headers.host}`;
+
+      const landingUrl = `${baseUrl}/download.html?path=${encodeURIComponent(
+        fileName
+      )}`;
 
       return res.status(200).json({
         message: "Upload successful",
-        filePath: fileName,
-        landing_url: landingUrl
+        landing_url: landingUrl,
       });
 
     } catch (e) {
