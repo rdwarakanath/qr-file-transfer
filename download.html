@@ -191,7 +191,7 @@
 
         async function loadFile() {
             try {
-                const res = await fetch(`/api/file-info?path=${encodeURIComponent(filePath)}`);
+                const res = await fetch(`${window.location.origin}/api/file-info?path=${encodeURIComponent(filePath)}`);
                 const data = await res.json();
 
                 if (!res.ok) throw new Error(data.error || "Failed to fetch file");
