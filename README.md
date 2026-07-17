@@ -83,5 +83,5 @@ qr-file-transfer/
 ## Author
 
 **Dwarakanath R**  
-Second-year CSE student | Python & Full-Stack Developer  
+Third-year CSE student | Python & Full-Stack Developer  
 GitHub: [rdwarakanath](https://github.com/rdwarakanath)
