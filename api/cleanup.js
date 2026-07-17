@@ -1,54 +1,76 @@
-import { createClient } from "@supabase/supabase-js";
+// api/cleanup.js
+// GET /api/cleanup — Cron job: delete expired transfers from DB + Storage
+//
+// Triggered by Vercel cron at 03:00 UTC daily (vercel.json).
+// Also handles opportunistic per-request cleanup (transfer-info, transfer-download).
+//
+// Process:
+//   1. Query all transfers where expires_at < now()
+//   2. Batch-delete their storage objects
+//   3. Batch-delete the DB rows
+//   4. Return { message, deleted }
+//
+// Responses:
+//   200 { message, deleted }
+//   500 { error: "server_error", message }
 
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_KEY
-);
+import { supabase } from './_lib/supabase.js';
+import { BUCKET } from './_lib/constants.js';
 
 export default async function handler(req, res) {
   try {
-    const BUCKET = "Fileshare";
+    // ── 1. Find Expired Transfers ─────────────────────────────────────────
+    const now = new Date().toISOString();
 
-    // list files
-    const { data: files, error } = await supabase.storage
-      .from(BUCKET)
-      .list("", { limit: 1000 });
+    const { data: expired, error: queryError } = await supabase
+      .from('transfers')
+      .select('id, storage_path')
+      .lt('expires_at', now);
 
-    if (error) {
-      console.error("List error:", error);
-      return res.status(500).json({ error: "List failed" });
+    if (queryError) {
+      console.error('Cleanup query error:', queryError);
+      return res.status(500).json({ error: 'server_error', message: 'Failed to query expired transfers.' });
     }
 
-    const now = Date.now();
-    const MAX_AGE = 60 * 60 * 1000; // 1 hour
-
-    const oldFiles = files.filter((file) => {
-      const created = new Date(file.created_at).getTime();
-      return now - created > MAX_AGE;
-    });
-
-    if (oldFiles.length === 0) {
-      return res.json({ message: "No files to delete" });
+    if (!expired || expired.length === 0) {
+      return res.status(200).json({ message: 'No expired transfers to clean up.', deleted: 0 });
     }
 
-    const fileNames = oldFiles.map((f) => f.name);
+    // ── 2. Delete Storage Objects ─────────────────────────────────────────
+    const storagePaths = expired.map((t) => t.storage_path);
 
-    const { error: deleteError } = await supabase.storage
+    // Supabase Storage remove accepts an array of paths
+    const { error: storageError } = await supabase.storage
       .from(BUCKET)
-      .remove(fileNames);
+      .remove(storagePaths);
+
+    if (storageError) {
+      // Log but continue — storage might already be gone; prioritize DB cleanup
+      console.error('Storage cleanup error (continuing):', storageError);
+    }
+
+    // ── 3. Delete DB Rows ─────────────────────────────────────────────────
+    const ids = expired.map((t) => t.id);
+
+    const { error: deleteError } = await supabase
+      .from('transfers')
+      .delete()
+      .in('id', ids);
 
     if (deleteError) {
-      console.error("Delete error:", deleteError);
-      return res.status(500).json({ error: "Delete failed" });
+      console.error('DB row deletion error:', deleteError);
+      return res.status(500).json({ error: 'server_error', message: 'Failed to delete expired transfer records.' });
     }
 
-    return res.json({
-      message: "Cleanup done",
-      deleted: fileNames.length,
+    console.log(`Cleanup complete: deleted ${expired.length} expired transfer(s).`);
+
+    return res.status(200).json({
+      message: `Cleanup complete. Removed ${expired.length} expired transfer(s).`,
+      deleted: expired.length,
     });
 
   } catch (err) {
-    console.error("Cleanup crash:", err);
-    res.status(500).json({ error: "Server error" });
+    console.error('Cleanup crash:', err);
+    return res.status(500).json({ error: 'server_error', message: 'Unexpected cleanup error.' });
   }
 }

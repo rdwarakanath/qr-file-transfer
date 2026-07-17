@@ -1,7 +1,7 @@
 {
-  "name": "qr-file-transfer-backend",
-  "version": "1.0.0",
-  "description": "",
+  "name": "letstransfer-v2",
+  "version": "2.0.0",
+  "description": "QR-based file transfer — v2 with Transfer Codes, Supabase Postgres, neumorphic UI",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
@@ -9,13 +9,9 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "dependencies": {
     "@supabase/supabase-js": "^2.90.1",
-    "cors": "^2.8.5",
-    "dotenv": "^17.2.3",
-    "express": "^5.2.1",
-    "formidable": "^3.5.4",
-    "multer": "^2.0.2"
+    "formidable": "^3.5.4"
   }
 }

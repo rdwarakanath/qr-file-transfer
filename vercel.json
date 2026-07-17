@@ -1,4 +1,7 @@
 {
+  "rewrites": [
+    { "source": "/receive", "destination": "/" }
+  ],
   "crons": [
     {
       "path": "/api/cleanup",
